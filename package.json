@@ -1,0 +1,24 @@
+{
+  "name": "tls-appointment-watcher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Watches a TLScontact appointment page and sends a Telegram alert the moment a slot opens. Logs in through your own browser; never stores your password.",
+  "scripts": {
+    "setup": "node src/cli.js setup",
+    "start": "node src/cli.js watch",
+    "watch": "node src/cli.js watch",
+    "login": "node src/cli.js login",
+    "inspect": "node src/cli.js inspect",
+    "test:notify": "node src/cli.js test-notify",
+    "telegram:chat": "node src/cli.js telegram-chat",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "playwright": "^1.54.1"
+  }
+}
