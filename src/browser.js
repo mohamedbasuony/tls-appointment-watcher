@@ -55,15 +55,62 @@ async function applyStealth(context) {
   });
 }
 
+// Attach to a Chrome that YOU launched yourself (via `npm run chrome`) and connect over
+// CDP. You pass any "verify you are human" / Cloudflare check in that real browser as a
+// human; the watcher just rides the cleared, logged-in session. This is the legitimate way
+// to handle sites behind Cloudflare (e.g. the visa site) — no automation flags, no bypass.
+async function attachToRunningChrome(config) {
+  let browser;
+  try {
+    browser = await chromium.connectOverCDP(config.tls.cdpUrl);
+  } catch (error) {
+    throw new Error(
+      `Could not connect to Chrome at ${config.tls.cdpUrl}.\n` +
+        "Start it first, in another terminal, with:  npm run chrome\n" +
+        `(underlying error: ${error.message})`
+    );
+  }
+
+  const context = browser.contexts()[0];
+  if (!context) {
+    await browser.close().catch(() => {});
+    throw new Error("Connected to Chrome, but it has no open tab. Open a tab in that Chrome window and retry.");
+  }
+
+  // Closing the watcher must NOT kill your Chrome — just disconnect Playwright.
+  context.close = async () => {
+    await browser.close().catch(() => {});
+  };
+  return context;
+}
+
 export async function launchPersistentTlsBrowser(config) {
-  const context = await chromium.launchPersistentContext(config.tls.userDataDir, {
+  if (config.tls.cdpUrl) {
+    return attachToRunningChrome(config);
+  }
+
+  const launchOptions = {
     // Drop Playwright's automation flags (these set navigator.webdriver and the
     // "controlled by automated software" banner that anti-bot systems look for).
     ignoreDefaultArgs: ["--disable-popup-blocking", "--enable-automation"],
     args: ["--disable-blink-features=AutomationControlled"],
     headless: config.tls.headless,
     viewport: { width: 1440, height: 1100 }
-  });
+  };
+
+  // Prefer the user's real Google Chrome: a genuine browser build + real GPU is far less
+  // likely to be flagged by site bot-protection than Playwright's bundled test Chromium
+  // (which advertises software rendering). Fall back to the bundled browser if Chrome
+  // isn't installed. (Set TLS_BROWSER_CHANNEL="" in .env to force the bundled Chromium.)
+  const channel = process.env.TLS_BROWSER_CHANNEL ?? "chrome";
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(config.tls.userDataDir, channel ? { ...launchOptions, channel } : launchOptions);
+  } catch (error) {
+    if (!channel) throw error;
+    context = await chromium.launchPersistentContext(config.tls.userDataDir, launchOptions);
+  }
+
   await preventBlankPopups(context);
   await applyStealth(context);
   return context;
@@ -115,7 +162,13 @@ export function guardPrimaryPage(context, primaryPage, onBlankPageClosed = () =>
 
 export async function getOrCreatePage(context) {
   const pages = context.pages();
-  const primaryPage = pages.find((page) => !isBlankBrowserPage(page)) || pages[0] || await context.newPage();
+  // Prefer an already-open TLScontact tab (important in CDP/attach mode, where you may have
+  // the appointment page open and already past the "verify you are human" check).
+  const primaryPage =
+    pages.find((page) => /tlscontact\.com/i.test(page.url())) ||
+    pages.find((page) => !isBlankBrowserPage(page)) ||
+    pages[0] ||
+    (await context.newPage());
   await closeStrayBlankPages(context, primaryPage);
   return primaryPage;
 }

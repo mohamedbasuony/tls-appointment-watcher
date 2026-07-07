@@ -114,7 +114,7 @@ async function main() {
     });
 
     await notifyLifecycle(
-      `▶️ Watcher started — checking every ${Math.round(config.tls.pollIntervalMs / 1000)}s.\n` +
+      `▶️ Watcher started — checking for ${config.tls.appointmentType || "appointment"} slots every ${Math.round(config.tls.pollIntervalMs / 1000)}s.\n` +
         "You'll get an alert when a slot is found, an hourly summary, and a stop alert if it ever goes down."
     );
 

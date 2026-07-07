@@ -1064,18 +1064,21 @@ async function handleResult({ page, config, logger, stateStore, result }) {
     // so a human can jump in even if the auto-book stalls or the captcha score fails.
     if (stateStore.shouldAlertSlot(result.fingerprint)) {
       const slotStr = earliest ? ` ${earliest.day} @ ${earliest.time}` : "";
+      const kind = config.tls.appointmentType
+        ? `${config.tls.appointmentType.charAt(0).toUpperCase()}${config.tls.appointmentType.slice(1)} `
+        : "";
       let foundMessage;
       if (config.tls.onlyBeforeDate) {
         foundMessage =
-          `🚨 Earlier appointment available:${slotStr} (before ${config.tls.onlyBeforeDate}).\n` +
+          `🚨 Earlier ${kind || "appointment "}slot available:${slotStr} (before ${config.tls.onlyBeforeDate}).\n` +
           "Open TLS and reschedule it yourself.\n" +
           "🛑 Do NOT cancel your current appointment until the new one is confirmed.";
       } else if (config.tls.bookAppointmentWhenFound) {
         foundMessage =
-          `🚨 Appointment slot found:${slotStr}.\n` +
+          `🚨 ${kind}appointment slot found:${slotStr}.\n` +
           "The watcher is booking it now — open TLS and be ready to pay.";
       } else {
-        foundMessage = `🚨 Appointment slot found:${slotStr}.\nOpen TLS and book it now.`;
+        foundMessage = `🚨 ${kind}appointment slot found:${slotStr}.\nOpen TLS and book it now.`;
       }
       await sendAlert(config, foundMessage);
       await stateStore.markSlotAlerted(result.fingerprint);

@@ -49,6 +49,11 @@ export function loadConfig() {
       baseUrl,
       appointmentUrl,
       loginUrl,
+      // "legalization" or "visa" — only used to label alerts. Set by `npm run setup`.
+      appointmentType: (process.env.TLS_APPOINTMENT_TYPE || "").trim(),
+      // If set (e.g. http://127.0.0.1:9222), attach to a Chrome you launched with
+      // `npm run chrome` instead of launching one — the legitimate way past Cloudflare.
+      cdpUrl: (process.env.TLS_CDP_URL || "").trim(),
       email: process.env.TLS_EMAIL || "",
       password: process.env.TLS_PASSWORD || "",
       pollIntervalMs: parseInteger(process.env.TLS_POLL_INTERVAL_MS, 180000),

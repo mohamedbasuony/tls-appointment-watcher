@@ -1,6 +1,6 @@
 # TLScontact Appointment Watcher
 
-Watches a **TLScontact** "Appointment booking" page and sends you a **Telegram alert the moment a slot opens** — including slots the calendar hides until they're officially "in range."
+Watches a **TLScontact** "Appointment booking" page — **legalization *or* visa** — and sends you a **Telegram alert the moment a slot opens**, including slots the calendar hides until they're officially "in range."
 
 It logs in through **your own browser window** (you type the password and solve the CAPTCHA yourself), so **your password is never stored or seen by the tool**. By default it only **watches and alerts** — it does not book or change anything unless you explicitly turn that on.
 
@@ -10,8 +10,9 @@ It logs in through **your own browser window** (you type the password and solve 
 
 - A computer that can stay on while it watches (your laptop is fine — just don't let it sleep).
 - **[Node.js](https://nodejs.org) v20 or newer** (check with `node -v`).
+- **Google Chrome** installed (recommended — the watcher drives your real Chrome so it looks like a normal browser; it falls back to a bundled browser if Chrome isn't present).
 - A **Telegram** account (to receive alerts).
-- A TLScontact account with an application that has reached the **"Appointment booking"** step.
+- A TLScontact account (legalization or visa) with an application that has reached the **"Appointment booking"** step.
 
 ---
 
@@ -34,13 +35,15 @@ The second command downloads the browser the watcher drives.
 npm run setup
 ```
 
-This walks you through three steps:
+This walks you through four steps:
 
-1. **Create a Telegram bot** — message [@BotFather](https://t.me/BotFather), send `/newbot`, and paste the token it gives you.
-2. **Pick who gets alerts** — open your new bot in Telegram and tap **Start** (have anyone else who wants alerts do the same). The wizard detects everyone automatically.
-3. **Choose what to watch** — paste your TLScontact **Appointment booking** URL. To get it: log in to TLScontact in your normal browser, open/start an application, go to the *Appointment booking* step, and copy the address bar. It looks like:
+1. **Legalization or Visa?** — type `1` for legalization (`legalization-de.tlscontact.com`) or `2` for visa (`visas-de.tlscontact.com`). This just labels your alerts and guides the next step.
+2. **Create a Telegram bot** — message [@BotFather](https://t.me/BotFather), send `/newbot`, and paste the token it gives you.
+3. **Pick who gets alerts** — open your new bot in Telegram and tap **Start** (have anyone else who wants alerts do the same). The wizard detects everyone automatically.
+4. **Choose what to watch** — paste your **Appointment booking** URL. To get it: log in to the matching TLScontact site in your normal browser, open/start an application, go to the *Appointment booking* step, and copy the address bar. It looks like:
    ```
-   https://<centre>.tlscontact.com/workflow/appointment-booking/<centre-code>/<application-id>
+   https://legalization-de.tlscontact.com/workflow/appointment-booking/<centre>/<id>   (legalization)
+   https://visas-de.tlscontact.com/workflow/appointment-booking/<centre>/<id>          (visa)
    ```
 
 You'll get a test message in Telegram when it's done. Everything is saved to a local `.env` file.
@@ -51,13 +54,27 @@ You'll get a test message in Telegram when it's done. Everything is saved to a l
 
 ## Run it
 
+### Legalization
 ```bash
 npm run watch
 ```
-
-- A **browser window opens.** Log in to TLScontact and solve the CAPTCHA **once**, in that window.
+- A **browser window opens.** Log in to TLScontact and pass any check **once**, in that window.
 - After that it watches automatically and messages you on Telegram.
-- **Keep the Terminal and the browser window open.** To keep your laptop awake (macOS): run it as `caffeinate -i npm run watch`.
+
+### Visa (sits behind a Cloudflare "verify you are human" check)
+The visa site blocks a bot-launched browser, so you launch Chrome yourself and the watcher
+**attaches** to it — you clear the check as a human, it just rides your cleared session:
+```bash
+npm run chrome    # opens your real Chrome. Log in + click "verify you are human". Leave it open.
+```
+then, in a **second terminal**:
+```bash
+npm run watch     # attaches to that Chrome and starts watching
+```
+(`npm run setup` turns this on automatically when you pick **Visa**.)
+
+### For both
+- **Keep the Terminal(s) and the browser window open.** To keep your laptop awake (macOS): `caffeinate -i npm run watch`.
 - **Stop it** any time with `Ctrl + C` (you'll get a "watcher stopped" alert).
 
 ---
@@ -87,6 +104,7 @@ npm run watch
 ## Important to know (honest limits)
 
 - **You must solve the login CAPTCHA yourself.** When the TLS session expires (it does, periodically), the watcher pauses and pings you — it can't log back in on its own. While logged out, it's blind.
+- **The visa site is a harder target than legalization.** `visas-de.tlscontact.com` sits behind a **Cloudflare "verifying you are human" check** that legalization doesn't have. Driving your real Chrome (the default) gives it the best legitimate chance, but Cloudflare may still challenge or block the automated browser. If it gets stuck on "just a moment…", the tool can't force its way through — you'd need to watch/book that site manually in your own browser.
 - **Booking/payment is yours.** Even with auto-book on, it can only *reserve* a slot; **you** complete payment (usually within ~30 min). The tool never handles payment.
 - **Already have an appointment?** Set `TLS_ONLY_BEFORE_DATE` and keep `TLS_BOOK_APPOINTMENT_WHEN_FOUND=false`. On TLScontact, changing an appointment **cancels the current one first** — so let the bot only *alert*, and decide for yourself whether to risk rescheduling. The watcher (read-only) never touches your booking.
 - **It's an underdog against commercial booking farms** (many accounts, rotating IPs, paid CAPTCHA solvers). Your edge is seeing hidden inventory and reacting fast — not guaranteed wins.
@@ -99,9 +117,10 @@ npm run watch
 
 | Command | What it does |
 |---|---|
-| `npm run setup` | Configure Telegram + the watched page (re-runnable). |
-| `npm run watch` | Start watching (opens the browser to log in). |
-| `npm run login` | Open a browser just to log in / refresh your session. |
+| `npm run setup` | Configure legalization/visa + Telegram + the watched page (re-runnable). |
+| `npm run chrome` | **(Visa only)** Open your real Chrome with debugging so the watcher can attach to it. Log in + clear the "verify you are human" check here. |
+| `npm run watch` | Start watching (legalization: opens a browser; visa: attaches to the Chrome from `npm run chrome`). |
+| `npm run login` | Open a browser just to log in / refresh your session (legalization). |
 | `npm run test:notify` | Send a test Telegram alert to confirm it's wired up. |
 | `npm run inspect` | One-off check of the current page state (no booking). |
 | `npm test` | Run the test suite. |
@@ -117,6 +136,8 @@ npm run watch
   ```bash
   pkill -f "cli.js watch"; rm -f playwright-profile/SingletonLock data/watcher.lock
   ```
+- **Visa site stuck on "verify you are human"** → don't let the watcher launch its own browser for the visa site. Use `npm run chrome`, clear the check **yourself** in that window, then `npm run watch` (it attaches to your cleared session). If it re-challenges later, the watcher pauses and pings you — just re-clear it in that Chrome window.
+- **`npm run watch` says "Could not connect to Chrome…"** (visa) → you skipped `npm run chrome`, or that window was closed. Start it first and leave it open.
 - **It logged out overnight** → expected; log back in when it pings you. Lower `TLS_POLL_INTERVAL_MS` cautiously if it happens too often, or run it on an always-on machine.
 
 ---

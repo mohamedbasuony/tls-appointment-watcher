@@ -6,6 +6,7 @@
   "description": "Watches a TLScontact appointment page and sends a Telegram alert the moment a slot opens. Logs in through your own browser; never stores your password.",
   "scripts": {
     "setup": "node src/cli.js setup",
+    "chrome": "node scripts/launch-chrome.mjs",
     "start": "node src/cli.js watch",
     "watch": "node src/cli.js watch",
     "login": "node src/cli.js login",
